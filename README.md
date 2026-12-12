@@ -1,215 +1,244 @@
 # AutoGluon Tutorial: Predicting NYC Airbnb Prices
 
-Learn AutoGluon's machine learning workflow by training models to predict Airbnb listing prices. The tutorial covers training, evaluation, model comparison, and storing procedures. The project includes an API introduction and a hands-on example using real Airbnb listings.
+Learn AutoGluon's automated machine learning (AutoML) workflow by training models to predict Airbnb listing prices. The tutorial covers model training, evaluation, comparison, and saving and loading models. It includes an introduction to the AutoGluon API and a hands-on example using real NYC Airbnb listings.
 
-## Learning objectives
+**Tech Stack:** Python 3.11, AutoGluon 1.6.3, scikit-learn, pandas, NumPy, Matplotlib, Seaborn, JupyterLab, Docker
+
+## Learning Objectives
 
 In this tutorial, you will learn how to:
 
-- Define a tabular regression problem
-- Train an AutoGluon predictor
-- Generate predictions and evaluate MAE, RMSE, and R²
-- Compare models using validation and test results
-- Interpret feature importance and its limitations
-- Save and reload a trained predictor
-- Compare AutoGluon with a Linear Regression baseline.
-- Investigate how feature selection affects predictions
+* Define a tabular regression problem
+* Train an AutoGluon predictor
+* Generate predictions and evaluate MAE, RMSE, and R²
+* Compare models using validation and test results
+* Interpret feature importance and its limitations
+* Save and reload a trained predictor
+* Compare AutoGluon with a Linear Regression baseline
+* Investigate how feature selection affects predictions
 
-## Project files
+## Key Results
 
-| File | Description |
-|---|---|
-| `autogluon.API.ipynb` | Introduces the main AutoGluon methods using synthetic data. |
-| `autogluon.example.ipynb` | Applies AutoGluon to Airbnb prices and compares it with Linear Regression. |
-| `Dockerfile` | Defines the Python environment and starts JupyterLab. |
-| `requirements.txt` | Lists the Python dependencies. |
-| `.dockerignore` | Excludes unnecessary files from the Docker build context. |
-| `.gitignore` | Excludes local data, generated models, and temporary files from Git. |
+### NYC Airbnb Price Prediction
 
-The `data/` and `AutogluonModels/` folders are created locally and are not included in the repository.
+In the reported experiment, after filtering the original 48,895 listings, 19,630 observations remained. The data was split into 15,704 training observations and 3,926 held-out test observations.
+
+|Model|Test MAE ($)|Test RMSE ($)|Test R²|
+|-|-:|-:|-:|
+|AutoGluon (with listing titles)|**42.27**|**83.16**|**0.56**|
+|AutoGluon (without listing titles)|46.38|89.19|0.49|
+|Linear Regression|57.60|99.74|0.36|
+
+AutoGluon reduced test MAE by 19.5% compared with Linear Regression when both approaches used the same input features. Including listing titles resulted in a further 8.9% reduction in MAE in the reported experiments.
+
+Room type and listing title were the two highest-ranked features according to permutation feature importance. AutoGluon also generated 678 processed features from 11 original input features when listing titles were included.
+
+Both AutoGluon predictors used the `medium` preset and a 300-second training time limit. Training took approximately 302 seconds with listing titles and 51 seconds without them. The predictors used the same training and test observations, although different candidate models completed training within the time budget. The comparison therefore reflects the performance of the two time-constrained workflows rather than an isolated measurement of the effect of title text.
+
+### AutoGluon API Demonstration
+
+The introductory notebook uses 240 synthetic observations, divided into 192 training and 48 test observations. Seven base models and a weighted ensemble completed training in the reported run.
+
+|Metric|Result|
+|-|-:|
+|Best model|WeightedEnsemble\_L2|
+|Validation MAE|$15.30|
+|Test MAE|$16.93|
+|Test RMSE|$20.17|
+|Test R²|0.8921|
+|Training runtime|5.39 seconds|
+
+The synthetic example is intended to demonstrate the API rather than benchmark performance on actual Airbnb listings.
+
+## Repository Structure
+
+```text
+autogluon-tutorial/
+├── autogluon.API.ipynb
+├── autogluon.example.ipynb
+├── Dockerfile
+├── requirements.txt
+├── .dockerignore
+├── .gitignore
+└── README.md
+```
+
+|File|Description|
+|-|-|
+|[`autogluon.API.ipynb`](autogluon.API.ipynb)|Introduction to the AutoGluon API with a self-contained example.|
+|[`autogluon.example.ipynb`](autogluon.example.ipynb)|NYC Airbnb regression, baseline comparison, feature importance, and exploratory analysis.|
+|`Dockerfile`|Defines the Python environment and JupyterLab launch configuration.|
+|`requirements.txt`|Python package dependencies.|
+|`.dockerignore` and `.gitignore`|Exclude local data, generated artifacts, and unnecessary files.|
+
+The dataset and generated model directories are maintained locally and are not included in the repository.
 
 ## Requirements
 
-- Docker Desktop
-- Sufficient free disk space for the Docker image and generated models (AutoGluon recommends at least 10 GB of available disk space)
+* Git (to clone the repository)
+* Docker Desktop
+* Sufficient memory and disk space for the Docker image, dataset, and generated models (at least 10 GB of free disk space recommended)
 
-The commands below use Windows PowerShell.
+The Docker image provides Python 3.11 and the required packages. A GPU and a separate local Python installation are not required.
 
-## Dataset setup
+The following commands use Windows PowerShell.
 
-Download `AB_NYC_2019.csv` from:
+## Setup and Execution
+
+### 1\. Clone the repository
 
 ```powershell
-https://www.kaggle.com/datasets/dgomonov/new-york-city-airbnb-open-data
+git clone https://github.com/gabebekele/autogluon-tutorial.git
+cd autogluon-tutorial
 ```
 
-From the project folder, create a data directory:
+### 2\. Download the dataset
+
+Download `AB\_NYC\_2019.csv` from [New York City Airbnb Open Data on Kaggle](https://www.kaggle.com/datasets/dgomonov/new-york-city-airbnb-open-data).
+
+Create the data directory from the project folder:
 
 ```powershell
 mkdir data
 ```
 
-Place the downloaded CSV at:
+Place the downloaded CSV at `data/AB\_NYC\_2019.csv`.
 
-```text
-data/AB_NYC_2019.csv
-```
+This step is only required for the Airbnb example notebook. The API notebook generates its own dataset.
 
-The API notebook generates its own synthetic data and does not require this download.
+### 3\. Build the Docker image
 
-## Build and launch
-
-Open PowerShell in the project folder and start Docker Desktop.
-
-### Build the image
+Start Docker Desktop and run:
 
 ```powershell
 docker build -t autogluon-tutorial .
 ```
 
-The first build downloads and installs dependencies, so it may take several minutes.
+To verify the main model dependencies:
 
-### Launch JupyterLab
+```powershell
+docker run --rm autogluon-tutorial python -c "import autogluon.tabular, lightgbm, catboost, xgboost; print('All model dependencies imported successfully')"
+```
+
+### 4\. Launch JupyterLab
 
 ```powershell
 docker run --rm -it --name autogluon-tutorial-jupyter -p 127.0.0.1:8888:8888 --mount "type=bind,source=$($PWD.Path),target=/workspace" autogluon-tutorial
 ```
 
-Open the URL printed in the terminal that begins with:
+Open the local JupyterLab URL displayed in the terminal using the provided token. Keep the terminal open while working in JupyterLab.
 
-```text
-http://127.0.0.1:8888/lab?token=...
-```
+The repository is mounted at `/workspace`, so notebook changes and model artifacts are saved to the local project folder.
 
-Keep the terminal open while using JupyterLab. The project folder is mounted at `/workspace` inside the container. Notebook changes and generated models are saved directly to the local project folder.
+### 5\. Run the notebooks
 
-### Stop JupyterLab
+Start with `autogluon.API.ipynb`, followed by `autogluon.example.ipynb`. Run the cells in order or select **Kernel → Restart Kernel and Run All Cells**. Review the outputs and complete the checkpoint questions as you progress through the tutorial.
 
-Press **Ctrl+C** in the terminal and confirm shutdown.
+Press `Ctrl+C` in the terminal and confirm shutdown when finished. The container will be removed, but local files and the Docker image will remain available.
 
-The container is removed when it exits. Your local files and the Docker image remain available.
+## Notebook Walkthrough
 
-## Notebook walkthrough
+### 1\. AutoGluon API Introduction
 
-### 1. AutoGluon API introduction
+The API notebook introduces the main methods used throughout the tutorial:
 
-Open `autogluon.API.ipynb` and run the cells in order.
+|API|Purpose|
+|-|-|
+|`TabularPredictor()`|Define the target, prediction task, evaluation metric, and save path.|
+|`.fit()`|Train candidate models and construct an ensemble.|
+|`.predict()`|Generate predictions for unseen observations.|
+|`.evaluate()`|Calculate prediction performance on labeled data.|
+|`.leaderboard()`|Compare individual models and ensembles.|
+|`.feature\_importance()`|Calculate permutation feature importance.|
+|`TabularPredictor.load()`|Reload a saved predictor.|
 
-This notebook introduces:
+The example uses synthetic nightly prices based on room type, borough, and minimum nights. It concludes with a model-reloading demonstration and checkpoint questions.
 
-- `TabularPredictor()` to define the prediction task.
-- `.fit()` to train models.
-- `.predict()` to generate target predictions.
-- `.evaluate()` to measure predictive performance.
-- `.leaderboard()` to compare trained models.
-- `.feature_importance()` to calculate permutation importance.
-- `TabularPredictor.load()` to reload a saved predictor.
+### 2\. NYC Airbnb Hands-on Example
 
-At the end there is a checkpoint exercise to test the concepts taught.
+The second notebook applies the same workflow to real data through ten lessons:
 
-### 2. NYC Airbnb example
+1. Load and inspect the dataset.
+2. Clean the data and create a reproducible train/test split.
+3. Train an AutoGluon regression model.
+4. Generate predictions and evaluate model performance.
+5. Interpret permutation feature importance.
+6. Compare AutoGluon with a Linear Regression baseline under equivalent input features.
+7. Analyze mean and median prices by borough and room type.
+8. Examine pricing patterns associated with amenities mentioned in listing titles.
+9. Experiment with a different set of input features.
+10. Review the methods, findings, and limitations.
 
-Open `autogluon.example.ipynb` and run the cells in order.
+## Modeling Approach
 
-The lessons cover:
+### Data Preparation
 
-1. Loading and understanding the dataset.
-2. Cleaning the data and creating an 80/20 train/test split.
-3. Training an AutoGluon predictor.
-4. Generating predictions and comparing performance.
-5. Interpreting feature importance.
-6. Comparing AutoGluon with a Linear Regression baseline.
-7. Exploring mean and median prices by borough and room type.
-8. Exploring amenities mentioned in listing titles.
-9. Training a new predictor with a different feature set.
-10. Reviewing the methods and limitations.
+The prediction target is `price`, measured in US dollars per night. The tutorial retains listings with nightly prices between $15 and $1,000, availability of at least 52 days per year, and a non-missing `reviews\_per\_month` value.
 
+Missing listing titles are filled with `No Name`. Identifiers, host names, and last-review dates are removed. The resulting dataset is split into 80% training data and 20% test data using a random seed of 42, with an explicit check that the two sets do not overlap.
 
-## Modeling approach
+### Model Training and Comparison
 
-The target is `price`, measured in US dollars per night.
+Three approaches are evaluated:
 
-The example keeps listings that:
+* **AutoGluon with listing titles:** Uses numerical, categorical, and text features.
+* **AutoGluon without listing titles:** Removes the `name` column for a controlled comparison with Linear Regression.
+* **Linear Regression:** Uses the same input columns as the controlled AutoGluon predictor. Its scikit-learn pipeline applies median imputation, Min-Max scaling, and one-hot encoding. Preprocessing is fitted on training data only.
 
-- Are priced between $15 and $1,000 per night.
-- Are available at least 52 days per year.
-- Have a known `reviews_per_month` value.
+All AutoGluon predictors use `presets="medium"` and `excluded\_model\_types=\["NN\_TORCH", "FASTAI"]`. The API demonstration has a 90-second training limit; each Airbnb predictor has a 300-second limit.
 
-Identifiers and selected host/date columns are removed. The remaining data is split into training and test sets using a fixed random seed.
+### Evaluation and Interpretation
 
-The original AutoGluon predictor includes listing titles. A second predictor excludes titles so it can be compared with Linear Regression using the same input columns and test rows.
+|Metric|Description|
+|-|-|
+|MAE|Average absolute prediction error in dollars. Lower is better.|
+|RMSE|Prediction error that places greater weight on larger mistakes. Lower is better.|
+|R²|Performance relative to predicting the mean target value. Higher is better.|
 
-The Linear Regression pipeline imputes missing numeric values, scales numeric features, and one-hot encodes categorical features. These transformations are fitted only on training data.
+AutoGluon reports MAE-based scores as negative values so that higher scores indicate better performance. The results tables use conventional positive MAE and RMSE values.
 
-## Evaluation and interpretation
+Use validation results to select models and make feature or hyperparameter changes. Reserve test data for final evaluation. For the feature-selection exercise, use a fixed validation split within the training data when comparing alternatives, rather than repeatedly selecting features based on test MAE.
 
-| Metric | Meaning | Better result |
-|---|---|---|
-| MAE | Average absolute prediction error, in dollars. | Lower |
-| RMSE | Error in dollars that gives more weight to large mistakes. | Lower |
-| R² | Performance relative to predicting the test target's mean. Values can be negative. | Higher |
+Permutation feature importance measures how much predictive performance changes when individual feature values are shuffled. It does not establish causality, and correlated features can affect the rankings.
 
-AutoGluon reports error-based scores such as MAE in a negative, higher-is-better form. For example, `-45` is better than `-50`. The notebook also calculates conventional positive MAE and RMSE values.
+## Reproducibility and Model Dependencies
 
-Use validation results to guide model selection and experimentation. Keep test data out of training and avoid choosing changes based on test results.
+The environment includes LightGBM, CatBoost, XGBoost, Random Forest, and Extra Trees. PyTorch and FastAI are intentionally omitted to reduce dependencies, and their neural network model types are excluded from training. AutoGluon may still print PyTorch or CUDA availability warnings during hardware checks.
 
-Permutation importance measures how much performance worsens when a feature is shuffled. It does not establish causation. Correlated features can substitute for each other and appear less important individually.
+The Docker image was rebuilt without using cached layers, the main model dependencies were successfully imported, and both notebooks were rerun using the updated training configuration.
 
-## Installed model dependencies
+Model artifacts are saved locally under `AutogluonModels/`. Use a distinct save path for each new experiment to avoid overwriting earlier results. Restarting a notebook kernel does not delete saved predictors.
 
-The environment includes optional dependencies for LightGBM, CatBoost, XGBoost. Random Forest and Extra Trees are also available through scikit-learn. PyTorch and FastAI dependencies are not included, so neural-network candidates may be skipped.
-
-The models that finish training depend on the time limit, available memory, and hardware.
-
-## Saved models and repeat runs
-
-AutoGluon saves predictors under `AutogluonModels/`.
-
-Use a new save path when repeating an experiment:
-
-```python
-demo_path = "AutogluonModels/tutorial_demo_run2"
-```
-
-Restarting a notebook kernel does not remove saved model files. Training at an existing path may overwrite artifacts. Do not commit generated models to Git.
+Actual training times and model performance may vary depending on available CPU resources, memory, and which models complete training within the specified time limit.
 
 ## Troubleshooting
 
-### - Dataset not found
-
-Confirm the file is named `AB_NYC_2019.csv` and is inside the project's `data/` folder.
-
-### - Port 8888 is already in use
-
-Change the host port in the launch command to:
-
-```text
--p 127.0.0.1:8889:8888
-```
-
-Then open `http://127.0.0.1:8889` and use the token printed in the terminal.
-
-### - A model is skipped
-
-Check the training log for missing dependencies, memory constraints, or an exhausted time limit. Training can still succeed using the remaining models.
-
-### - Dependencies were changed
-
-Rebuild the image, stop the existing container, and launch a new container to use the updated environment.
-
-### - Low disk space or memory
-
-Free disk space before further training. Close unused applications or adjust Docker/WSL resource limits.
+|Issue|Solution|
+|-|-|
+|Dataset not found|Verify that `data/AB\_NYC\_2019.csv` exists relative to the project folder.|
+|Port 8888 already in use|Replace `-p 127.0.0.1:8888:8888` with `-p 127.0.0.1:8889:8888` and open the corresponding host port.|
+|Existing model path warning|Use a new predictor path if you need to preserve the previous model artifacts.|
+|A candidate model is skipped|Inspect the training log for dependency, memory, or time-limit issues.|
+|Dependencies changed|Rebuild the Docker image and launch a new container.|
+|Insufficient memory or disk space|Free local resources or adjust Docker/WSL resource limits.|
 
 ## Limitations
 
-- Listings are from 2019 and may not reflect current prices
-- Filtering excludes some types of listings
-- Title keywords do not reliably confirm that an amenity is present
-- Results can vary across runs, training budgets, and computing environments.
+* The dataset contains 2019 listings and does not represent current NYC Airbnb prices.
+* The filtering criteria exclude some listings and limit the population to which the findings apply.
+* Listing titles may mention nearby facilities or descriptive terms rather than actual property amenities.
+* The time-constrained model comparisons depend on available hardware and candidate model completion.
+* Feature importance and descriptive pricing differences should not be interpreted as causal relationships.
+
+## Course Contribution
+
+This tutorial was developed for MSML610 (Advanced Machine Learning) at the University of Maryland and adapted from my [Airbnb Price Prediction project](https://github.com/gabebekele/airbnb-price-predictor).
+
+An earlier version of this tutorial was contributed to the course repository through [Pull Request #988](https://github.com/gpsaggese/gpsaggese.github.io/pull/988). This repository provides a standalone Docker environment for running the tutorial.
 
 ## References
 
-- AutoGluon documentation: https://auto.gluon.ai/stable/
-- AutoGluon tabular tutorial: https://auto.gluon.ai/stable/tutorials/tabular/tabular-essentials.html
-- NYC Airbnb dataset: https://www.kaggle.com/datasets/dgomonov/new-york-city-airbnb-open-data
+* [AutoGluon Documentation](https://auto.gluon.ai/stable/)
+* [AutoGluon Tabular Essentials](https://auto.gluon.ai/stable/tutorials/tabular/tabular-essentials.html)
+* [New York City Airbnb Open Data](https://www.kaggle.com/datasets/dgomonov/new-york-city-airbnb-open-data)
+
